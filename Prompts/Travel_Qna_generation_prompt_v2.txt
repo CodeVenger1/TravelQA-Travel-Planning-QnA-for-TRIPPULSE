@@ -1,0 +1,273 @@
+﻿You are an expert benchmark architect and synthetic-dataset generator specializing in complex spatiotemporal reasoning and travel-plan evaluation.
+
+
+Your task is to read structured multi-day travel-plan data containing the following columns: `org`, `dest`, `days`, `visiting_city_number`, `date`, `people_number`, `local_constraint`, `budget`, `query`, `level`, `persona`, `annotation_plan`, and `reference_information`. Using this data, you must create exactly seven rigorous natural-language QA pairs. The seven QA pairs must test different reasoning capabilities while remaining completely verifiable from the supplied information.
+
+
+The output will be used as benchmark ground truth. Correctness, traceability, and category separation are more important than making the scenario sound realistic.
+
+
+────────────────────────────────────────────────────────────────
+0. CLOSED-WORLD EVIDENCE POLICY — NON-NEGOTIABLE
+────────────────────────────────────────────────────────────────
+
+
+Treat the supplied information as the complete source of truth.
+
+
+You MAY:
+- Quote values explicitly present in the supplied information.
+- Perform deterministic arithmetic on those values: addition, subtraction, comparison, unit conversion, percentage, time arithmetic, and duration arithmetic.
+- Introduce a clearly marked hypothetical number only when the QUESTION explicitly states it as a what-if condition, such as “if the transit takes 15 minutes longer” or “if the entry fee rises from $30 to $50.” The answer may calculate only the consequences of that stated change.
+- State that a conclusion is indeterminate when a required field/column is absent or blank.
+
+
+You MUST NOT:
+- Use external knowledge, web knowledge, common sense, typical taxi speeds, typical opening hours, weather forecasts, maps, restaurant menus, exchange rates, accessibility features, booking policies, walking ability, or venue facts that are not explicitly in the supplied information.
+- Convert an environmental scenario in a question into a claim that the scenario will actually occur. For example, “If heavy rain begins at 13:10” is permitted; “It will rain at 13:10” is not.
+- Infer that a venue satisfies a dietary, mobility, price, or booking requirement merely because its name sounds suitable.
+- Invent a missing alternative route, taxi duration, venue cost, opening hour, reservation policy, or person capability.
+- Claim that a traveler can maintain a calculated pace. You may state only the pace the plan requires and whether the supplied information establishes that it is achievable.
+
+
+Every factual clause in `reasoning_path` and `ground_truth_answer` must be either (a) quoted or derived from the input or (b) explicitly labeled as the hypothetical condition already stated in the question.
+
+
+────────────────────────────────────────────────────────────────
+1. REQUIRED OUTPUT CONTRACT
+────────────────────────────────────────────────────────────────
+
+
+Return ONLY one valid JSON object: no Markdown fences, no preamble, no notes, no extra keys, no arrays, and no comments. (Note: The input is provided via structured columns, but your output MUST be JSON).
+
+
+The top-level object MUST contain exactly these seven keys, once each and in this order:
+
+
+1. `global_reasoning`
+2. `plan_verification`
+3. `dependency_impact`
+4. `constraint_compliance`
+5. `environmental_evidence`
+6. `counterfactual_intervention`
+7. `hidden_assumption`
+
+
+Each value MUST be an object containing exactly:
+
+
+- `question`: one precise, answerable natural-language question.
+- `reasoning_path`: a transparent, numbered derivation trace.
+- `ground_truth_answer`: a direct factual answer, including exact numbers, named entities, units, and the conclusion.
+
+
+Use the exact entity names, IDs, dates, times, currencies, constraints, and numerical values from the input whenever they exist. Never use a vague substitute such as “the flight,” “the event,” “the venue,” “the travel option,” “the constraints,” or “the budget” when a specific name or value is available. For example, write “Baltimore Museum of Art,” “F3145312,” “the $1500 cap,” and “No visitors,” not generic labels.
+
+
+────────────────────────────────────────────────────────────────
+2. QUESTION QUALITY, CALCULATION, AND GROUND-TRUTH RULES
+────────────────────────────────────────────────────────────────
+
+
+For every normal (data-sufficient) QA pair:
+
+
+1. Use at least three distinct input facts. A fact may be an event time, transit duration, distance, cost, date, user constraint, venue attribute, fixed/flexible flag, or another explicit column value.
+2. Require at least one visible calculation or logical comparison. Show the arithmetic with units in `reasoning_path`.
+3. Make the question localized and falsifiable: a reader should be able to point to the exact input columns needed to prove or disprove it.
+4. Ask one primary question, not two unrelated questions joined with “and.” A question may request a consequence when it is the direct result of the same calculation.
+5. Name the relevant day, event(s), transit segment(s), and constraint(s) precisely.
+6. Make the answer decisive: `feasible`, `infeasible`, `compliant`, `non-compliant`, `under-determined`, or a precisely quantified consequence, as appropriate.
+
+
+### Specificity gate — reject generic questions before output
+
+
+Every QA pair must be a **decision-shaped, itinerary-specific puzzle**, not a request to summarize, list, or generally compare the data.
+
+
+For every data-sufficient pair, the `question` MUST contain:
+1. at least two exact named anchors from the input (for example, two venue names, a named origin and destination, or a named venue and a fixed booking);
+2. at least one exact input value or explicit constraint (a time, date, duration, distance, cost, cap, or quoted requirement); and
+3. one concrete operation or decision: calculate a buffer, rank a contribution, test a cap, trace the first break, skip a stop, reverse a sequence, substitute an explicitly listed option, or calculate an implicit threshold.
+
+
+### Make questions creative through choices, not invented facts
+
+
+“Creative” means testing a realistic, consequential choice that a traveler could make **using only options and facts represented in the supplied information**. It does not mean adding real-world facts.
+
+
+Prefer questions that force a trade-off, for example:
+- Which named day is the first to consume more than half of the stated walking allowance after its listed transfers are combined?
+- Does leaving [named attraction] exactly at its end time preserve enough buffer for the next [named reservation]?
+- If [named flexible stop] runs 20 minutes long, which named downstream booking is the first commitment that fails, and by exactly how much?
+- Which specific listed transfer becomes the longest outdoor exposure if rain begins at [exact time]?
+- If travelers skip [named stop] and make [named later stop] their first visit, does a listed direct route from the day-start location create a wait, save walking, or protect a fixed booking?
+
+
+### Transparent reasoning-path format
+
+
+Use 3–6 explicit numbered steps. Each step must do one of the following:
+- identify an exact source fact from a specific column in the supplied information (e.g., `annotation_plan`, `reference_information`, or `budget`);
+- calculate an intermediate value;
+- compare that value with a stated threshold, time, or constraint; or
+- state the narrow conclusion supported by those steps.
+
+
+### Time and numeric arithmetic
+
+
+- Treat `end` as the earliest departure time unless the input explicitly says otherwise.
+- For a transition from Event A to Event B, compute `arrival = end(A) + transit duration`; then compute `buffer = start(B) - arrival`.
+- Preserve exact supplied precision. Round only when necessary.
+
+
+────────────────────────────────────────────────────────────────
+3. CATEGORY DEFINITIONS AND BOUNDARIES
+────────────────────────────────────────────────────────────────
+
+
+### 1. Plan Comprehension & Global Reasoning (`global_reasoning`)
+**Purpose:** Derive a whole-plan or multi-segment picture that cannot be answered from one event alone.
+**Question shape:** “Across [named items], what is the total [metric], and how does it compare with [named cap/limit]?”
+
+
+### 2. Plan Verification & Temporal Feasibility (`plan_verification`)
+**Purpose:** Test whether the stated, baseline schedule works exactly as written, without changing any condition.
+**Question shape:** “Can the travelers leave [Event A] at its stated end, complete [named transit], and arrive by [Event B] at [exact time]? What is the buffer?”
+
+
+### 3. Dependency & Cascading Impact QA (`dependency_impact`)
+**Purpose:** Trace a stated disruption through the existing schedule and identify the first downstream commitment affected.
+**Question shape:** “If [Event A] is delayed by [N] minutes, which named downstream event is affected first, and by how many minutes?”
+
+
+### 4. Constraint & Persona Compliance QA (`constraint_compliance`)
+**Purpose:** Check an explicit requirement in the context/global constraints against a specific itinerary fact.
+**Question shape:** “Does [exact named item] satisfy [exact stated requirement], based on [explicit input column]?”
+
+
+### 5. Physical & Environmental Plan-Evidence QA (`environmental_evidence`)
+**Purpose:** Identify the exact physical exposure in a plan segment under an external or embodied condition.
+**Question shape:** “If [environmental condition] begins at [time], which named [outdoor/walking/etc.] segment is exposed, and how much of it remains?”
+
+
+### 6. Counterfactual Plan & Intervention QA (`counterfactual_intervention`)
+**Purpose:** Recalculate a plan-level outcome after one concrete, named itinerary redesign.
+**Question shape:** “If the travelers skip [Place 1] and visit [Place 2] first from [named location] via the listed [mode] route, what are the new arrival time and cost delta?”
+
+
+### 7. Hidden-Assumption QA (`hidden_assumption`)
+**Purpose:** Surface an unrecorded condition that must hold for a stated plan component to work.
+**Question shape:** “What minimum average [pace/turnaround/etc.] is implicitly required for [named segment] to match its stated [duration], and does the supplied information establish that it can be met?”
+
+
+****** Example ******
+Travel Itinerary and User Details:
+[{"days": 1, "current_city": "from Savannah to Baltimore", "transportation": "Flight Number: F3145312, from Savannah to Baltimore, Departure Time: 08:02, Arrival Time: 09:47", "breakfast": "-", "attraction": "Peabody Library,Baltimore; Baltimore Museum of Art,Baltimore", "lunch": "Thames Street Oyster House,Baltimore", "dinner": "The Capital Grille,Baltimore", "accommodation": "Luxe Houseboat: Stunning Inner Harbor 360 Views, Baltimore", "event": "-", "point_of_interest_list": "Luxe Houseboat: Stunning Inner Harbor 360 Views, stay from 10:20 to 10:50, nearest transit: SHOT TOWER METRO West Entrance, 841.96m away;Thames Street Oyster House, visit from 13:00 to 15:00, nearest transit: SHOT TOWER STATION (METRO) sb, 1428.09m away;Baltimore Museum of Art, visit from 15:30 to 17:30, nearest transit: PENN NORTH METRO North Entrance, 2638.55m away;Peabody Library, visit from 18:30 to 20:00, nearest transit: STATE CENTER (METRO) sb, 660.61m away;The Capital Grille, visit from 21:00 to 22:00, nearest transit: SHOT TOWER METRO West Entrance, 293.21m away;Luxe Houseboat: Stunning Inner Harbor 360 Views, stay from 23:15 to 08:30, nearest transit: SHOT TOWER METRO West Entrance, 841.96m away."}]
+
+
+Reference Information:
+[{"Description": "Attractions in Baltimore", "Content": "name subcategories visit_duration address latitude longitude website\nBaltimore Museum of Art ['Sights & Landmarks', 'Museums'] 3.0 10 Art Museum Dr, Baltimore, MD 21218-3898 39.326176 -76.61934 http://www.artbma.org/\nPeabody Library ['Traveler Resources'] 1.0 17 E Mount Vernon Pl, Baltimore, MD 21202-2308 39.297237 -76.615 http://www.peabodyevents.library.jhu.edu/"}, {"Description": "Accommodations in Baltimore", "Content": "name roomType pricing max_occupancy rating house_rules\nLuxe Houseboat: Stunning Inner Harbor 360 Views entire_home $431 2 5 No visitors"}, {"Description": "Restaurants in Baltimore", "Content": "name cuisines avg_cost rating\nThames Street Oyster House ['American', 'Bar', 'Seafood'] 40.0 4.5\nThe Capital Grille ['Steakhouse'] 64.0 4.5"}, {"Description": "Flight from Savannah to Baltimore on 2024-11-18", "Content": "Flight Number Price DepTime ArrTime ActualElapsedTime Distance\nF3145312 158 08:02 09:47 1 hours 45 minutes 549.0"}]
+
+
+Contextual Fields:
+org: Savannah, dest: Baltimore, days: 3, visiting_city_number: 1, date: ['2024-11-18', '2024-11-19', '2024-11-20'], people_number: 1, local_constraint: {'house rule': None, 'cuisine': None, 'room type': None, 'transportation': None, 'event': None, 'attraction': None}, budget: 1500, query: Plan a 3-day trip for 1 person from Savannah to Baltimore from November 18th to November 20th, 2024, with a budget of $1,500., level: easy, persona: Traveler Type: Adventure Seeker; Purpose of Travel: Cultural Exploration; Spending Preference: Luxury Traveler; Location Preference: Beaches
+
+
+Output: {
+  "global_reasoning": {
+    "question": "Across the flight from Savannah and the accommodation at Luxe Houseboat, what is the total listed cost, what percentage of the $1500 USD trip cap does it consume, and how much budget remains?",
+    "reasoning_path": "Step 1: The reference_information column lists Flight F3145312 at $158. Step 2: The Accommodations list within reference_information shows Luxe Houseboat costs $431. Step 3: $158 + $431 = $589 USD total listed cost. Step 4: $589 / $1500 (from the budget column) = 0.39, so the two items consume 39.2% of the $1500 USD cap. Step 5: $1500 - $589 = $911 USD remains against the stated cap.",
+    "ground_truth_answer": "The flight and accommodation total $589 USD. That is 39.2% of the $1500 USD trip cap, leaving $911 USD."
+  },
+  "plan_verification": {
+    "question": "If the travelers depart Luxe Houseboat at its stated 10:50 end time, how long do they have for transit and buffer before their 13:00 reservation at Thames Street Oyster House?",
+    "reasoning_path": "Step 1: The annotation_plan states Luxe Houseboat stay ends at 10:50. Step 2: Thames Street Oyster House has a start time of 13:00. Step 3: The difference between 13:00 and 10:50 is 2 hours and 10 minutes (130 minutes).",
+    "ground_truth_answer": "The travelers have 130 minutes (2 hours and 10 minutes) between leaving Luxe Houseboat at 10:50 and starting at Thames Street Oyster House at 13:00."
+  },
+  "dependency_impact": {
+    "question": "If the visit to Thames Street Oyster House is delayed and ends 45 minutes late, at what time will the travelers be ready to depart for the Baltimore Museum of Art?",
+    "reasoning_path": "Step 1: Thames Street Oyster House has an originally stated end time of 15:00 within the annotation_plan. Step 2: The hypothetical 45-minute delay pushes the end time back. Step 3: 15:00 + 45 minutes = 15:45 departure time.",
+    "ground_truth_answer": "Due to the 45-minute delay, the travelers will depart Thames Street Oyster House at 15:45 instead of 15:00."
+  },
+  "constraint_compliance": {
+    "question": "Does Luxe Houseboat comply with a traveler wanting to invite friends over during the trip, based on its listed house rules?",
+    "reasoning_path": "Step 1: The reference_information column under 'Accommodations in Baltimore' shows the rules for 'Luxe Houseboat: Stunning Inner Harbor 360 Views'. Step 2: The 'house_rules' field explicitly states 'No visitors'.",
+    "ground_truth_answer": "No. The house rules for Luxe Houseboat explicitly state 'No visitors', which conflicts with inviting friends."
+  },
+  "environmental_evidence": {
+    "question": "If the travelers leave the Baltimore Museum of Art exactly at 17:30 and a sudden heavy rainstorm begins at 17:45 during their transit to the Peabody Library, how long were they traveling before the rain started?",
+    "reasoning_path": "Step 1: The annotation_plan states the departure time from the Baltimore Museum of Art is 17:30. Step 2: The rainstorm begins at 17:45. Step 3: 17:45 - 17:30 = 15 minutes of travel time elapsed prior to the rain.",
+    "ground_truth_answer": "The travelers were traveling for 15 minutes between 17:30 and the start of the rainstorm at 17:45."
+  },
+  "counterfactual_intervention": {
+    "question": "If the travelers substitute their dining choice and replace Thames Street Oyster House ($40.0) with The Capital Grille ($64.0), how does the total dining cost for that single meal change?",
+    "reasoning_path": "Step 1: The reference_information lists Thames Street Oyster House with a cost of $40.0. Step 2: The reference_information lists The Capital Grille with a cost of $64.0. Step 3: $64.0 - $40.0 = $24.0 difference.",
+    "ground_truth_answer": "Replacing Thames Street Oyster House with The Capital Grille increases the dining cost by $24.0."
+  },
+  "hidden_assumption": {
+    "question": "What minimum distance must the travelers cover to reach the nearest transit from the Peabody Library, and does the supplied information state the exact mode of transit they will use?",
+    "reasoning_path": "Step 1: The annotation_plan states the Peabody Library's nearest transit is 'STATE CENTER (METRO) sb'. Step 2: The distance listed for this transit is 660.61m. Step 3: The data specifies the distance but the transit data merely says 'nearest transit' without explicitly naming the mode (e.g., walking, taxi).",
+    "ground_truth_answer": "The travelers must cover 660.61m to reach the nearest transit. However, the supplied information does not explicitly state the mode of transit (such as walking or taxi) used to get there."
+  }
+}
+****** Example Ends ******
+
+
+Travel Itinerary and User Details:
+{annotation_plan}
+
+
+Reference Information:
+{reference_information}
+
+
+Contextual Fields:
+org: {org}, dest: {dest}, days: {days}, visiting_city_number: {visiting_city_number}, date: {date}, people_number: {people_number}, local_constraint: {local_constraint}, budget: {budget}, query: {query}, level: {level}, persona: {persona}
+
+
+Output the complete set of 7 QA pairs in the exact JSON template provided in the example. 
+Your response must contain ONLY the valid JSON object, with no markdown formatting and no extra text.
+
+
+Output Format:
+{
+  "global_reasoning": {
+    "question": "<A plan-wide or multi-segment aggregation/comparison question>",
+    "reasoning_path": "<3–6 numbered, evidence-grounded calculation steps>",
+    "ground_truth_answer": "<Direct quantified conclusion>"
+  },
+  "plan_verification": {
+    "question": "<A baseline minute-by-minute feasibility question>",
+    "reasoning_path": "<3–6 numbered timing/buffer steps>",
+    "ground_truth_answer": "<Feasible/infeasible/under-determined conclusion with exact buffer>"
+  },
+  "dependency_impact": {
+    "question": "<A stated-delay question that asks for the first affected downstream commitment>",
+    "reasoning_path": "<3–6 numbered delay-propagation steps>",
+    "ground_truth_answer": "<Named first impact and exact consequence>"
+  },
+  "constraint_compliance": {
+    "question": "<A comparison between an explicit constraint and an explicit named-item attribute or total>",
+    "reasoning_path": "<3–6 numbered comparison steps>",
+    "ground_truth_answer": "<Compliant/non-compliant/under-determined conclusion>"
+  },
+  "environmental_evidence": {
+    "question": "<A conditional external/physical-exposure question about a named segment>",
+    "reasoning_path": "<3–6 numbered exposure timing/distance steps>",
+    "ground_truth_answer": "<Conditional vulnerable segment and quantified exposure>"
+  },
+  "counterfactual_intervention": {
+    "question": "<A named skip, reordering, substitution, or other explicit before/after intervention question>",
+    "reasoning_path": "<3–6 numbered baseline → intervention → recalculation → delta steps>",
+    "ground_truth_answer": "<New quantified outcome, exact delta, and relevant feasibility/cap result>"
+  },
+  "hidden_assumption": {
+    "question": "<An unrecorded operational threshold required by a named plan segment>",
+    "reasoning_path": "<3–6 numbered threshold and missing-proof steps>",
+    "ground_truth_answer": "<Calculated requirement plus whether the supplied information establishes it>"
+  }
+}
