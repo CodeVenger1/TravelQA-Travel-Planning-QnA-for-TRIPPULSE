@@ -6,9 +6,9 @@ Itinerary-grounded question answering for LLM travel-planning agents.
 Author: Shatadeep De (23CS01072)
 Supervisor: Dr. Shreya Ghosh
 
-This repository holds the code, prompts, results and poster for the first phase of the project:
-a seven-category question-answering benchmark built on TripCraft itineraries, and a first baseline
-of an open-weight LLM graded by an LLM judge.
+This repository holds the code and prompts for the first phase of the project: a seven-category
+question-answering benchmark built on TripCraft itineraries, and a first baseline of an open-weight
+LLM graded by an LLM judge. Section 9 summarises the Phase 1 results.
 
 ---
 
@@ -80,15 +80,9 @@ is sound.
 │       ├── subsets/           fixed question subsets (pilot, 20K evaluation set, demo)
 │       ├── tests/             unit tests (CPU only)
 │       └── tripqa_eval/       the Python package
-├── prompts/
-│   ├── qna_generation_prompt_v2.txt   prompt used to generate the QnA pairs
-│   └── judge_prompt_v3.txt            few-shot grading prompt for the LLM judge
-├── reports/
-│   ├── tripqa_baseline_report.tex     Phase 1 results report (LaTeX)
-│   └── tripqa_baseline_report.pdf
-└── poster/
-    ├── btp_poster.tex                 BTP poster, 42 x 21 in (LaTeX, TikZ)
-    └── btp_poster.pdf
+└── prompts/
+    ├── qna_generation_prompt_v2.txt   prompt used to generate the QnA pairs
+    └── judge_prompt_v3.txt            few-shot grading prompt for the LLM judge
 ```
 
 Not tracked (see `.gitignore`): the source TSV files, model outputs (`outputs/`), Hugging Face
@@ -340,7 +334,7 @@ The `mock` backend supports `echo_gt` (scores close to 100%), `perturb`, `blank`
 
 Qwen3.5-9B (zero-shot, thinking off, greedy decoding), graded by Gemma-3-27B-it (FP8) on 19,979
 questions of the 20K set. Answer verdicts come from the judge; code checks add arithmetic validity
-and grounding. All values in %; 95% CIs in brackets. Full report: `reports/tripqa_baseline_report.pdf`.
+and grounding. All values in %; 95% CIs in brackets.
 
 **By category**
 
@@ -396,7 +390,7 @@ and grounding. All values in %; 95% CIs in brackets. Full report: `reports/tripq
 | Branch or tag | Contents |
 |---|---|
 | `main` | the latest finished state |
-| `phase1-baseline` | frozen snapshot of Phase 1 (taxonomy, dataset statistics, pipeline, baseline, poster) |
+| `phase1-baseline` | frozen snapshot of Phase 1 (taxonomy, generation code and prompts, evaluation pipeline, baseline) |
 | `v1.0-phase1` | tag on the Phase 1 snapshot |
 
 New work starts on its own branch (for example `phase2-finetuning`), is merged into `main` when it is
