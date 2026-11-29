@@ -1,0 +1,53 @@
+# Baseline run: Qwen3.5-9B, thinking off, greedy decoding, judged by Gemma-3-27B.
+# Any value can be overridden on the command line, e.g.
+#   --set candidate.max_model_len=49152 --set judge.tensor_parallel_size=2
+
+run_name: qwen35_9b_nothink         # results go to outputs/<run_name>/
+output_dir: outputs
+
+# Item ids are "<name>:<row>:<category>:<index>", so keep the names stable.
+datasets:
+  - {name: 3day, path: data/tripcraft_3day.tsv}
+  - {name: 5day, path: data/tripcraft_5day.tsv}
+  - {name: 7day, path: data/tripcraft_7day.tsv}
+
+# After the intern audit: CSV with item_id, action (keep|fix|exclude), gt_answer, gt_reasoning.
+# Re-run only `score` (and `judge`) to get numbers on the corrected ground truth.
+gt_overrides: null
+
+candidate:                           # the model under test
+  backend: vllm                      # vllm (offline engine) | openai (running server) | mock (no GPU)
+  model: Qwen/Qwen3.5-9B             # needs vllm>=0.17; any HF chat model works
+  enable_thinking: false             # passed to the chat template; null = do not pass
+  temperature: 0.0                   # greedy: reproducible baseline
+  top_p: 1.0
+  seed: 42
+  max_tokens: 4096                   # new tokens per answer; raise to 16384+ with thinking on
+  max_model_len: 32768               # prompt + answer; `check` prints what each split needs
+  tensor_parallel_size: 1            # GPUs per engine; a 9B model fits on one 40-80 GB GPU
+  gpu_memory_utilization: 0.90
+  chunk_size: 1000                   # prompts per engine call; progress is saved after each
+  llm_kwargs: {}                     # passed to vllm.LLM unchanged, e.g. {max_num_seqs: 128}
+
+judge:                               # grades reasoning and answers against the GT
+  backend: vllm
+  model: RedHatAI/gemma-3-27b-it-FP8-dynamic   # FP8 Gemma-3-27B: ~29 GB, fits one 40-48 GB GPU
+  enable_thinking: null
+  temperature: 0.0
+  max_tokens: 700
+  max_model_len: 8192                # judge prompts stay under ~6K tokens
+  tensor_parallel_size: 1
+  gpu_memory_utilization: 0.80
+  chunk_size: 2000
+  structured_output: true            # JSON-schema constrained decoding
+  include_context: false             # true needs 25K+ token prompts: too big next to a 27B judge on 40 GB
+  max_reasoning_chars: 6000
+
+intent:                              # optional probe; defaults to the candidate model, no thinking
+  max_tokens: 64
+
+scoring:
+  bootstrap_samples: 1000
+  ci: 0.95
+  seed: 7
+  answer_rule: fact_first           # or judge_first; `agreement` tells you which matches the humans better

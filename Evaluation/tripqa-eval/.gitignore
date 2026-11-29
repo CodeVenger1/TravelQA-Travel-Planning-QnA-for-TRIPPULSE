@@ -1,0 +1,7 @@
+outputs/
+logs/
+data/*.tsv
+data/*.json
+.hf_cache/
+__pycache__/
+.venv/

@@ -1,0 +1,50 @@
+# Optional second baseline: the same model with thinking on.
+# Run it only after the non-thinking baseline is done; it costs several times more GPU time.
+
+run_name: qwen35_9b_think
+output_dir: outputs
+
+datasets:
+  - {name: 3day, path: data/tripcraft_3day.tsv}
+  - {name: 5day, path: data/tripcraft_5day.tsv}
+  - {name: 7day, path: data/tripcraft_7day.tsv}
+
+gt_overrides: null
+
+candidate:
+  backend: vllm
+  model: Qwen/Qwen3.5-9B
+  enable_thinking: true
+  # Greedy decoding tends to loop in thinking mode. These are the sampling values
+  # Qwen recommends for Qwen3 thinking; check the Qwen3.5 model card before reporting.
+  temperature: 0.6
+  top_p: 0.95
+  top_k: 20
+  seed: 42
+  max_tokens: 16384
+  max_model_len: 49152
+  tensor_parallel_size: 1
+  gpu_memory_utilization: 0.90
+  chunk_size: 500
+
+judge:
+  backend: vllm
+  model: google/gemma-3-27b-it
+  enable_thinking: null
+  temperature: 0.0
+  max_tokens: 700
+  max_model_len: 16384
+  tensor_parallel_size: 1
+  chunk_size: 2000
+  structured_output: true
+  include_context: false
+  max_reasoning_chars: 6000
+
+intent:
+  max_tokens: 64
+
+scoring:
+  bootstrap_samples: 1000
+  ci: 0.95
+  seed: 7
+  answer_rule: fact_first           # or judge_first; `agreement` tells you which matches the humans better

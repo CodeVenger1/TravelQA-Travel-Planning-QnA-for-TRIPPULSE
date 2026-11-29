@@ -1,0 +1,6 @@
+# GPU server. Install in a fresh virtual environment; vllm pins its own torch and transformers.
+vllm>=0.17.0        # Qwen3.5 needs >=0.17; older models run on older vllm
+pyyaml>=6.0
+numpy>=1.24
+openai>=1.40        # only for backend: openai (a model already served with `vllm serve`)
+pytest>=7           # tests only
